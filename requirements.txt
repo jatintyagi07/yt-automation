@@ -1,0 +1,12 @@
+PySide6
+edge-tts
+imageio
+imageio-ffmpeg
+numpy
+pillow
+google-api-python-client
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+httplib2
+tzdata

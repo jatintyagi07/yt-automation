@@ -1,0 +1,24 @@
+# ---- SECRETS: never commit these ----
+client_secrets.json
+token.json
+# settings.json holds your Telegram bot token + local paths
+settings.json
+
+# ---- Runtime data ----
+history.json
+quota.json
+render_stats.json
+*.corrupt-*
+*.tmp
+videos/
+thumbnails/
+music/*
+!music/.gitkeep
+
+# ---- Antigravity template (large; remove this line if you want to share it) ----
+faceless-shorts/
+
+# ---- Python ----
+.venv/
+__pycache__/
+*.pyc
