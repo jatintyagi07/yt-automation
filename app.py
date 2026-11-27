@@ -165,6 +165,7 @@ DEFAULT_SETTINGS = {
     "cleanup_days": 7,
     "analytics_days": 28,
     "auto_comment": False,
+    "allow_fallback_render": False,
     "bgm_enabled": True,
     "bgm_volume": 14,
     "telegram_token": "",
@@ -296,6 +297,10 @@ class UploadFatalError(Exception):
 
 class MissingScopeError(Exception):
     """token.json was created before the force-ssl (comment) scope was added."""
+
+
+class AgyQuotaError(Exception):
+    """Antigravity reported RESOURCE_EXHAUSTED / quota reached: nothing can be generated until it resets."""
 
 
 # ---------------- JSON / FILE HELPERS ----------------
@@ -968,6 +973,20 @@ def render_2d_fallback_video(title: str, scenes: list[str], output_path: Path, a
 
 
 # ---------------- ANTIGRAVITY METADATA ----------------
+def detect_agy_quota_error(text: str) -> str:
+    """Returns a human message if Antigravity output shows its quota is exhausted, else ''."""
+    t = text or ""
+    if not re.search(r"RESOURCE_EXHAUSTED|quota reached|code 429|\"error_code\"\s*:\s*429", t, re.IGNORECASE):
+        return ""
+    m = re.search(r"Resets in\s+((?:\d+h)?(?:\d+m)?(?:\d+s)?)", t)
+    when = ""
+    if m and m.group(1):
+        h = re.search(r"(\d+)h", m.group(1))
+        hours = int(h.group(1)) if h else 0
+        when = f" It resets in {m.group(1)} (about {hours // 24} days {hours % 24} hours)."
+    return "Antigravity quota exhausted (RESOURCE_EXHAUSTED)." + when
+
+
 def generate_metadata_with_agy(topic_hint: str, cwd: Path, abort_event: threading.Event, holder: dict) -> dict:
     schema = json.dumps({
         "type": "object",
@@ -988,6 +1007,9 @@ def generate_metadata_with_agy(topic_hint: str, cwd: Path, abort_event: threadin
         ],
         cwd, abort_event, holder, timeout=600,
     )
+    quota_msg = detect_agy_quota_error(out)
+    if quota_msg:
+        raise AgyQuotaError(quota_msg)
     return extract_json_object(out)
 
 
@@ -1331,6 +1353,9 @@ class PipelineWorker(AbortableThread):
             rc, raw_out = self._run_agy_with_eta(
                 [agy_executable(), "-p", prompt, "--dangerously-skip-permissions"], proj_dir
             )
+            quota_msg = detect_agy_quota_error(raw_out)
+            if quota_msg and (rc != 0 or not temp_video.exists()):
+                raise AgyQuotaError(quota_msg)
             if rc != 0:
                 self._log("WARNING", f"Antigravity exited with code {rc}. Checking for output anyway...")
 
@@ -1345,6 +1370,9 @@ class PipelineWorker(AbortableThread):
                                                   self.abort_event, self._holder)
             self.check_abort()
 
+            if not meta.get("title") and not self.settings.get("allow_fallback_render", False):
+                raise RuntimeError("Antigravity returned no title/metadata, so nothing was uploaded. "
+                                   "(Enable 'Allow basic fallback video' in Automation to override.)")
             title = clean_title(meta.get("title") or f"2D Animated Story {ts_name}", f"2D Animated Story {ts_name}")
             hashtag_list = as_list(meta.get("hashtags"), ["#2DAnimation", "#Shorts"])
             description = clean_description(f"{str(meta.get('description', '')).strip()}\n\n{' '.join(hashtag_list)}")
@@ -1354,6 +1382,9 @@ class PipelineWorker(AbortableThread):
 
             # 4. Fallback 2D renderer if agy did not produce an MP4
             if not temp_video.exists() or temp_video.stat().st_size < 1000:
+                if not self.settings.get("allow_fallback_render", False):
+                    raise RuntimeError(f"Antigravity did not produce an MP4 (exit code {rc}), so nothing was uploaded. "
+                                       "(Enable 'Allow basic fallback video' in Automation to override.)")
                 self.state_sig.emit("Rendering 2D Fallback", "#f59e0b")
                 render_2d_fallback_video(title, scenes, temp_video, self.settings["aspect_ratio"],
                                          self._log, self.abort_event, self._holder)
@@ -1475,7 +1506,7 @@ class PipelineWorker(AbortableThread):
             outcome = "aborted"
             self._log("WARNING", "Force Stop: pipeline aborted. Any partial file is kept for Retry.")
             self._mark_failed(record, "Cancelled")
-        except (AuthRequiredError, UploadFatalError) as e:
+        except (AuthRequiredError, UploadFatalError, AgyQuotaError) as e:
             outcome = "fatal"
             self._log("ERROR", f"Pipeline stopped: {e}")
             self._mark_failed(record)
@@ -2393,6 +2424,9 @@ class MainWindow(QMainWindow):
         ml.addWidget(QLabel("Needs the comment permission: click 'Re-authenticate YouTube' once. "
                             "Scheduled videos are commented automatically after they go public (app must be running).",
                             styleSheet="color: #9fb0c0; font-size: 11px;", wordWrap=True), 4, 0, 1, 3)
+        self.chk_fallback = QCheckBox("Allow basic fallback video when Antigravity fails (text slideshow; OFF = upload nothing)")
+        self.chk_fallback.setChecked(bool(self.settings["allow_fallback_render"]))
+        ml.addWidget(self.chk_fallback, 5, 0, 1, 3)
         lay.addWidget(mcard)
 
         tcard = QFrame()
@@ -2719,6 +2753,7 @@ class MainWindow(QMainWindow):
             "bgm_enabled": self.chk_bgm.isChecked(),
             "bgm_volume": self.bgm_spin.value(),
             "auto_comment": self.chk_comment.isChecked(),
+            "allow_fallback_render": self.chk_fallback.isChecked(),
             "telegram_token": self.tg_token_in.text().strip(),
             "telegram_chat_id": self.tg_chat_in.text().strip(),
             "prompt_template": self.prompt_edit.toPlainText(),
@@ -2967,7 +3002,7 @@ class MainWindow(QMainWindow):
 
         cap = self.batch_spin.value()
         if outcome == "fatal":
-            msg = "Auto-Schedule Loop stopped: a fatal error needs your attention (login or YouTube quota). See the console."
+            msg = "Auto-Schedule Loop stopped: a fatal error needs your attention (login, YouTube quota or Antigravity quota). See the console."
             self._stop_loop(msg, "ERROR")
             send_telegram_async(self.settings, f"⛔ {msg}")
             return
