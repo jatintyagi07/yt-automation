@@ -1,14 +1,14 @@
 # Antigravity Studio: YouTube 2D Shorts Automation
- 
+
 A desktop app (Python + PySide6) that generates faceless 2D animated Shorts with the Google Antigravity CLI (`agy`) and uploads or schedules them on YouTube automatically.
- 
+
 ---
- 
+
 ## Step 1: Download Antigravity
 https://antigravity.google/
- 
+
 ---
- 
+
 ## Step 2: Set Up Antigravity
 1. Open Antigravity.
 2. Click **Project → New Project**.
@@ -16,83 +16,45 @@ https://antigravity.google/
 4. Go to **local permission** and change it from **default** to **turbo** (your wish).
 5. Open the AI chat and paste this prompt:
 > “Set up the faceless Shorts engine on my computer. Check if Node.js, FFmpeg, or Python are needed and install them. Also download the free voice and subtitle models.”
- 
+
 ---
- 
+
 ## Step 3: Create Your First Video
 Give Antigravity this prompt:
- 
+
 > “Create a viral 35-second Tall Tale 3D video about: The man who bought an entire bank for $1. Start with a strong hook in the first 2 seconds.”
- 
+
 ---
- 
-## Step 4: Install Antigravity CLI
-Open **PowerShell** and run:
-```powershell
-irm https://antigravity.google/cli/install.ps1 | iex
-```
- 
+
+## Step 4: Run the Setup File
+Double-click `setup.bat` to automatically set up everything (Python check, package installation, and `agy` check).
+
 ---
- 
-## Step 5: Verify the installation
-**Close and reopen PowerShell**, then run:
-```powershell
-agy --version
-```
- 
+
+## Step 5: Download `client_secrets.json` (Fixes Your Error)
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and sign in with the Google account linked to your YouTube channel.
+2. Click the project dropdown at the top-left → **New Project** → name it `YT-Automation` → click **Create**, then select it.
+3. In the left menu, go to **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
+4. Go to **APIs & Services → OAuth consent screen**:
+   - Choose **External** → click **Create**.
+   - Enter an App name (e.g., `YT Auto`) and your email for support/developer contact → click **Save and Continue** through the remaining steps.
+   - Under **Test users**, click **Add Users** and add your own Gmail address → **Save**.
+5. Go to **APIs & Services → Credentials**:
+   - Click **+ Create Credentials → OAuth client ID**.
+   - Set Application type to **Desktop app** → click **Create**.
+6. Click **Download JSON** on the popup.
+7. Rename the downloaded file to `client_secrets.json` (make sure it is not `client_secrets.json.json`) and move it into the same folder as `app.py`.
+8. Run `app.py` (or double-click `run_app.bat`).
+
 ---
- 
-## Step 6: Sign in
-Sign in to your Google account by running:
-```powershell
-agy
-```
-Follow the browser prompt to complete sign-in, then type `/exit` to close the session.
- 
-> **Note on Antigravity Free Plan:** The free tier refreshes once per week and meters total agent work. Avoid leaving the Continuous Loop running unattended on the free tier so you don't exhaust your weekly quota in one sitting.
- 
----
- 
-## Step 7: Set Up YouTube API Credentials (`client_secrets.json`)
- 
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a new project.
-2. Enable **YouTube Data API v3** (and **YouTube Analytics API** for 28-day Reach & CTR).
-3. Go to **APIs & Services → OAuth consent screen**, configure it as **External**, and add your YouTube channel's Gmail under **Test users**.
-4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID** → select **Desktop app**.
-5. Download the JSON file, rename it to `client_secrets.json`, and place it in the same folder as `app.py`.
----
- 
-## Step 8: Install Dependencies & Run
- 
-1. Clone this repository and open PowerShell in the project folder:
-```powershell
-git clone https://github.com/jatintyagi07/yt-automation.git
-cd yt-automation
-```
-2. Install the required Python packages:
-```powershell
-py -m pip install -r requirements.txt
-```
-3. Launch the app:
-```powershell
-py app.py
-```
-4. **First-Time Setup inside the App:**
-   - Click **Re-authenticate YouTube** in the top bar and sign in with your YouTube channel.
-   - Go to **Automation** → click **Browse** next to **Project Folder** → select the `faceless-shorts` folder.
-   - Set your **Start Date**, **Daily Time Slots**, and **Category Preset**, then click **Save Settings & Apply Schedule Date**.
-   - Test with **Run 1 Video Now** on the Dashboard before starting your **YouTube Auto-Schedule Loop**.
-> **Shortcut (Windows):** double-click `setup.bat` to do the Python check, package install and `agy` check automatically, then start the app with `run_app.bat`.
- 
----
- 
+
 ## Important Notes
 - **YouTube Daily Channel Cap:** Newer YouTube channels have a rolling 24-hour upload limit (often 3–10 videos/day) even for scheduled uploads. Enable **Intermediate & Advanced Features** in YouTube Studio to raise this cap.
 - **API Quota:** YouTube Data API v3 provides 10,000 general units/day and 100 video uploads/day per Google Cloud project (resets at midnight Pacific Time).
 ---
- 
+
 ## Features
- 
+
 | Area | What it does |
 |---|---|
 | **Pipeline** | Runs `agy` in your `faceless-shorts` project, takes the title, description, tags and hashtags from Antigravity, saves a clean `<Title>.mp4`, and uploads it. |
@@ -106,15 +68,16 @@ py app.py
 | **Auto-comment** | Optional engagement comment after upload (scheduled videos get it after they go public). |
 | **Telegram alerts** | Optional alerts for scheduled/uploaded videos, batch complete, and errors, with a Test Alert button. |
 | **History & Queue** | Every video with its status, **Retry Upload**, and **AI Auto-Upload** for any existing `.mp4`. |
- 
+
 ## How to use
 - **Run 1 Video Now:** generate and upload one video immediately.
 - **Dry-Run (No Upload):** generate only, to test prompts and music.
 - **YouTube Auto-Schedule Loop:** generate, upload as private and schedule at the next free slot, repeating until the batch cap.
 - **Force Stop:** aborts everything immediately.
+
 ## Security
 Never commit `client_secrets.json`, `token.json` or `settings.json`. The included `.gitignore` already excludes them.
- 
+
 ## Troubleshooting
 | Message | Fix |
 |---|---|
@@ -122,4 +85,3 @@ Never commit `client_secrets.json`, `token.json` or `settings.json`. The include
 | `agy CLI not in PATH` | Close and reopen PowerShell or the app after installing `agy`. |
 | `Daily YouTube API quota nearly used` | Wait for midnight Pacific Time, or raise the quota setting after Google approves more. |
 | Comment not posted | Click **Re-authenticate YouTube** once to grant the comment permission. |
- 
